@@ -11,7 +11,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceFragmentCompat
-import com.lmqr.ha9_comp_service.offline.InkOffline
+import com.lmqr.ha9_comp_service.offline.InkLineOffline
 
 
 class SettingsActivity : AppCompatActivity() {
@@ -42,7 +42,7 @@ class SettingsActivity : AppCompatActivity() {
     class SettingsFragment : PreferenceFragmentCompat() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.root_preferences, rootKey)
-            if (!InkOffline.isInstalled(requireContext()))
+            if (!InkLineOffline.isInstalled(requireContext()))
                 SCREEN_ON_BUTTON_ACTIONS.forEach { key -> findPreference<ListPreference>(key)?.withoutOffline() }
         }
 

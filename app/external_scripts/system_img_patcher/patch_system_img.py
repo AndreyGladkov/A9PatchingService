@@ -1779,7 +1779,7 @@ INK_APPS_DIR = "../ink_apps"
 # it takes the place of.
 INK_APPS = {
     "InkLauncher": [],
-    "InkOffline": [],
+    "InkLineOSSettings": [],
     "InkPhone": ["d/system/product/priv-app/Dialer"],
     "InkMessages": ["d/system/product/app/messaging"],
     "InkClock": ["d/system/product/app/DeskClock"],
@@ -1792,10 +1792,10 @@ INK_APPS = {
 # Android to keep the priority of its home filter, which makes it the default over Trebuchet.
 INK_PRIVILEGED_APPS = {
     "InkLauncher": ("io.github.andreygladkov.inklauncher", ["android.permission.PACKAGE_USAGE_STATS"]),
-    "InkOffline": ("io.github.andreygladkov.inkoffline", ["android.permission.MODIFY_PHONE_STATE"]),
+    "InkLineOSSettings": ("io.github.andreygladkov.inklineos.settings", ["android.permission.MODIFY_PHONE_STATE"]),
 }
-# A9 Service, in /system/priv-app, turns the offline mode of Ink Offline on and off from the E-Ink button.
-A9SERVICE_PRIVILEGED_PERMISSIONS = ["io.github.andreygladkov.inkoffline.permission.CONTROL"]
+# A9 Service, in /system/priv-app, turns the offline mode of InkLine OS Settings on and off from the E-Ink button.
+A9SERVICE_PRIVILEGED_PERMISSIONS = ["io.github.andreygladkov.inklineos.settings.permission.CONTROL"]
 # Runtime permissions Android grants to these system apps on first boot, which the user can still revoke.
 INK_DEFAULT_PERMISSIONS = {
     "io.github.andreygladkov.inkgallery": ["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"],

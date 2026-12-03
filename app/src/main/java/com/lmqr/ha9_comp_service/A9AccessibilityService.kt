@@ -44,7 +44,7 @@ import com.lmqr.ha9_comp_service.command_runners.CommandRunner
 import com.lmqr.ha9_comp_service.command_runners.Commands
 import com.lmqr.ha9_comp_service.command_runners.UnixSocketCommandRunner
 import com.lmqr.ha9_comp_service.databinding.FloatingMenuLayoutBinding
-import com.lmqr.ha9_comp_service.offline.InkOffline
+import com.lmqr.ha9_comp_service.offline.InkLineOffline
 import com.lmqr.ha9_comp_service.offline.OfflineStrip
 import kotlin.math.max
 
@@ -62,7 +62,7 @@ class A9AccessibilityService : AccessibilityService(),
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var buttonActionManager: ButtonActionManager
     private lateinit var appColorsManager: AppColorsManager
-    private lateinit var inkOffline: InkOffline
+    private lateinit var inkLineOffline: InkLineOffline
     private lateinit var offlineStrip: OfflineStrip
     private var isScreenOn = true
 
@@ -151,7 +151,7 @@ class A9AccessibilityService : AccessibilityService(),
 
         buttonActionManager = ButtonActionManager(commandRunner)
         appColorsManager = AppColorsManager(sharedPreferences, commandRunner)
-        inkOffline = InkOffline(this)
+        inkLineOffline = InkLineOffline(this)
         offlineStrip = OfflineStrip(this)
 
         val filterScreen = IntentFilter()
@@ -408,16 +408,16 @@ class A9AccessibilityService : AccessibilityService(),
     }
 
     fun toggleOffline() {
-        if (!inkOffline.isInstalled)
+        if (!inkLineOffline.isInstalled)
             return
-        inkOffline.toggle()
+        inkLineOffline.toggle()
         @Suppress("DEPRECATION")
         (getSystemService(VIBRATOR_SERVICE) as Vibrator?)
             ?.vibrate(VibrationEffect.createOneShot(OFFLINE_VIBRATION_MS, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     override fun onDestroy() {
-        inkOffline.stop()
+        inkLineOffline.stop()
         offlineStrip.remove()
         commandRunner.onDestroy()
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
@@ -426,7 +426,7 @@ class A9AccessibilityService : AccessibilityService(),
     }
 
     override fun onServiceConnected() {
-        inkOffline.listen(offlineStrip::show)
+        inkLineOffline.listen(offlineStrip::show)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
