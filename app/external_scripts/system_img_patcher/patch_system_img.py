@@ -1615,20 +1615,27 @@ def update_build_prop():
 # Android 16 init rejects "$(" inside rc commands as deprecated property syntax,
 # so the accessibility shell logic has to live in a script instead of `sh -c`.
 ENABLE_ACCESSIBILITY_SCRIPT = "/system/bin/a9-enable-accessibility.sh"
+# The service of InkLine OS Settings catches a long press on the gesture navigation handle; Android skips
+# a service whose app is not installed.
+ACCESSIBILITY_SERVICES = [
+    "com.lmqr.ha9_comp_service/.A9AccessibilityService",
+    "io.github.andreygladkov.inklineos.settings/.navigation.HandleHoldService",
+]
 
 def install_enable_accessibility_script():
     script_path = f"d{ENABLE_ACCESSIBILITY_SCRIPT}"
     with open(script_path, "w") as file:
         file.write(
             '#!/system/bin/sh\n'
-            'new_service=com.lmqr.ha9_comp_service/.A9AccessibilityService\n'
-            'existing=$(/system/bin/settings get secure enabled_accessibility_services)\n'
-            'case "$existing" in\n'
-            '    *"$new_service"*) exit 0 ;;\n'
-            '    ""|null) updated=$new_service ;;\n'
-            '    *) updated="$existing:$new_service" ;;\n'
-            'esac\n'
-            '/system/bin/settings put secure enabled_accessibility_services "$updated"\n'
+            'enabled=$(/system/bin/settings get secure enabled_accessibility_services)\n'
+            f'for new_service in {" ".join(ACCESSIBILITY_SERVICES)}; do\n'
+            '    case "$enabled" in\n'
+            '        *"$new_service"*) ;;\n'
+            '        ""|null) enabled=$new_service ;;\n'
+            '        *) enabled="$enabled:$new_service" ;;\n'
+            '    esac\n'
+            'done\n'
+            '/system/bin/settings put secure enabled_accessibility_services "$enabled"\n'
         )
     os.chmod(script_path, 0o755)
     subprocess.run(["chown", "root:2000", script_path])
