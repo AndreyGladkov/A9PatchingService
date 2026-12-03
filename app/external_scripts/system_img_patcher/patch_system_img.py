@@ -1615,20 +1615,27 @@ def update_build_prop():
 # Android 16 init rejects "$(" inside rc commands as deprecated property syntax,
 # so the accessibility shell logic has to live in a script instead of `sh -c`.
 ENABLE_ACCESSIBILITY_SCRIPT = "/system/bin/a9-enable-accessibility.sh"
+# The service of InkLine OS Settings catches a long press on the gesture navigation handle; Android skips
+# a service whose app is not installed.
+ACCESSIBILITY_SERVICES = [
+    "com.lmqr.ha9_comp_service/.A9AccessibilityService",
+    "io.github.andreygladkov.inklineos.settings/.navigation.HandleHoldService",
+]
 
 def install_enable_accessibility_script():
     script_path = f"d{ENABLE_ACCESSIBILITY_SCRIPT}"
     with open(script_path, "w") as file:
         file.write(
             '#!/system/bin/sh\n'
-            'new_service=com.lmqr.ha9_comp_service/.A9AccessibilityService\n'
-            'existing=$(/system/bin/settings get secure enabled_accessibility_services)\n'
-            'case "$existing" in\n'
-            '    *"$new_service"*) exit 0 ;;\n'
-            '    ""|null) updated=$new_service ;;\n'
-            '    *) updated="$existing:$new_service" ;;\n'
-            'esac\n'
-            '/system/bin/settings put secure enabled_accessibility_services "$updated"\n'
+            'enabled=$(/system/bin/settings get secure enabled_accessibility_services)\n'
+            f'for new_service in {" ".join(ACCESSIBILITY_SERVICES)}; do\n'
+            '    case "$enabled" in\n'
+            '        *"$new_service"*) ;;\n'
+            '        ""|null) enabled=$new_service ;;\n'
+            '        *) enabled="$enabled:$new_service" ;;\n'
+            '    esac\n'
+            'done\n'
+            '/system/bin/settings put secure enabled_accessibility_services "$enabled"\n'
         )
     os.chmod(script_path, 0o755)
     subprocess.run(["chown", "root:2000", script_path])
@@ -1775,9 +1782,11 @@ def update_vndk_rc():
 
 INK_KEYBOARD_APK = "../InkKeyboard.apk"
 INK_APPS_DIR = "../ink_apps"
-# Each app from AndreyGladkov/ink-phone, as ink_apps/<name>.apk, with the stock apps it takes the place of.
+# Each app from AndreyGladkov/ink and AndreyGladkov/InkLineOS, as ink_apps/<name>.apk, with the stock apps
+# it takes the place of.
 INK_APPS = {
     "InkLauncher": [],
+    "InkLineOSSettings": [],
     "InkPhone": ["d/system/product/priv-app/Dialer"],
     "InkMessages": ["d/system/product/app/messaging"],
     "InkClock": ["d/system/product/app/DeskClock"],
@@ -1790,7 +1799,10 @@ INK_APPS = {
 # Android to keep the priority of its home filter, which makes it the default over Trebuchet.
 INK_PRIVILEGED_APPS = {
     "InkLauncher": ("io.github.andreygladkov.inklauncher", ["android.permission.PACKAGE_USAGE_STATS"]),
+    "InkLineOSSettings": ("io.github.andreygladkov.inklineos.settings", ["android.permission.MODIFY_PHONE_STATE"]),
 }
+# A9 Service, in /system/priv-app, turns the offline mode of InkLine OS Settings on and off from the E-Ink button.
+A9SERVICE_PRIVILEGED_PERMISSIONS = ["io.github.andreygladkov.inklineos.settings.permission.CONTROL"]
 # Runtime permissions Android grants to these system apps on first boot, which the user can still revoke.
 INK_DEFAULT_PERMISSIONS = {
     "io.github.andreygladkov.inkgallery": ["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"],
@@ -1856,14 +1868,16 @@ def install_ink_apps():
                            privileged = name in INK_PRIVILEGED_APPS)
     for package, permissions in INK_PRIVILEGED_APPS.values():
         allow_privileged_permissions(package, permissions)
+    allow_privileged_permissions("com.lmqr.ha9_comp_service", A9SERVICE_PRIVILEGED_PERMISSIONS, partition = "")
     grant_default_permissions()
     replace_file("d/system/product/overlay/a9-eink-ink-apps.apk")
     replace_file("d/system/product/overlay/a9-eink-ink-launcher.apk")
     replace_file("d/system/product/overlay/a9-eink-ink-telecom.apk")
     install_ink_preload_apps()
 
-def allow_privileged_permissions(package, permissions):
-    path = f"d/system/product/etc/permissions/privapp-permissions-{package}.xml"
+# Android reads the allowlist of a privileged app only from the partition the app is installed on.
+def allow_privileged_permissions(package, permissions, partition = "product/"):
+    path = f"d/system/{partition}etc/permissions/privapp-permissions-{package}.xml"
     make_system_dir(os.path.dirname(path))
     with open(path, "w") as file:
         file.write(

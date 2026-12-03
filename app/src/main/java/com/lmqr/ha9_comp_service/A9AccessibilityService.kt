@@ -44,8 +44,7 @@ import com.lmqr.ha9_comp_service.command_runners.CommandRunner
 import com.lmqr.ha9_comp_service.command_runners.Commands
 import com.lmqr.ha9_comp_service.command_runners.UnixSocketCommandRunner
 import com.lmqr.ha9_comp_service.databinding.FloatingMenuLayoutBinding
-import com.lmqr.ha9_comp_service.offline.AndroidNetwork
-import com.lmqr.ha9_comp_service.offline.OfflineMode
+import com.lmqr.ha9_comp_service.offline.InkLineOffline
 import com.lmqr.ha9_comp_service.offline.OfflineStrip
 import kotlin.math.max
 
@@ -63,8 +62,7 @@ class A9AccessibilityService : AccessibilityService(),
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var buttonActionManager: ButtonActionManager
     private lateinit var appColorsManager: AppColorsManager
-    private lateinit var network: AndroidNetwork
-    private lateinit var offlineMode: OfflineMode
+    private lateinit var inkLineOffline: InkLineOffline
     private lateinit var offlineStrip: OfflineStrip
     private var isScreenOn = true
 
@@ -153,13 +151,8 @@ class A9AccessibilityService : AccessibilityService(),
 
         buttonActionManager = ButtonActionManager(commandRunner)
         appColorsManager = AppColorsManager(sharedPreferences, commandRunner)
-        network = AndroidNetwork(this)
-        offlineMode = OfflineMode(sharedPreferences, commandRunner)
+        inkLineOffline = InkLineOffline(this)
         offlineStrip = OfflineStrip(this)
-        sharedPreferences.edit()
-            .putBoolean(OfflineMode.KEY_SUPPORTED, OfflineMode.isSupportedBy(commandRunner.query(Commands.VERSION)))
-            .apply()
-        network.listen(offlineMode::onNetworkTurnedOn)
 
         val filterScreen = IntentFilter()
         filterScreen.addAction(Intent.ACTION_SCREEN_ON)
@@ -415,16 +408,16 @@ class A9AccessibilityService : AccessibilityService(),
     }
 
     fun toggleOffline() {
-        if (!sharedPreferences.getBoolean(OfflineMode.KEY_SUPPORTED, false))
+        if (!inkLineOffline.isInstalled)
             return
-        offlineMode.toggle()
+        inkLineOffline.toggle()
         @Suppress("DEPRECATION")
         (getSystemService(VIBRATOR_SERVICE) as Vibrator?)
             ?.vibrate(VibrationEffect.createOneShot(OFFLINE_VIBRATION_MS, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     override fun onDestroy() {
-        network.stop()
+        inkLineOffline.stop()
         offlineStrip.remove()
         commandRunner.onDestroy()
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
@@ -433,7 +426,7 @@ class A9AccessibilityService : AccessibilityService(),
     }
 
     override fun onServiceConnected() {
-        offlineStrip.show(offlineMode.isOn)
+        inkLineOffline.listen(offlineStrip::show)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -489,8 +482,6 @@ class A9AccessibilityService : AccessibilityService(),
             SCROLL_SPEED_BOOST, "scroll_speed_settle", "scroll_speed_max_after_lift" -> {
                 sharedPreferences?.let { updateScrollSpeed(it) }
             }
-
-            OfflineMode.KEY_ON -> offlineStrip.show(offlineMode.isOn)
 
             "override_max_brightness" -> {
                 sharedPreferences?.let { updateMaxBrightness(it) }
