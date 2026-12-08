@@ -140,11 +140,10 @@
         <SwitchPreferenceCompat
             app:key="scroll_speed_boost"
             app:title="Speed While Scrolling"
-            app:summary="Use Speed while a finger scrolls, then return to the app's mode once the scroll settles."
+            app:summary="Default for apps: use Speed while a finger scrolls, then return to the app's mode once the scroll settles. The Scroll button in the floating menu sets it for the current app."
             app:defaultValue="false" />
 
         <ListPreference
-            app:dependency="scroll_speed_boost"
             app:key="scroll_speed_settle"
             app:title="Leave Speed When Still For"
             app:summary="%s without panel updates after the finger lifts; the app's mode then cleans the scrolled area."
@@ -153,7 +152,6 @@
             app:defaultValue="150" />
 
         <ListPreference
-            app:dependency="scroll_speed_boost"
             app:key="scroll_speed_max_after_lift"
             app:title="Keep Speed After Lifting At Most"
             app:summary="%s; the rest of a long fling is drawn in the app's mode."

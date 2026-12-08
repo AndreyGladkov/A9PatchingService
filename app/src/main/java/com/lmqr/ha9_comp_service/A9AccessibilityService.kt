@@ -58,6 +58,7 @@ class A9AccessibilityService : AccessibilityService(),
     SharedPreferences.OnSharedPreferenceChangeListener {
     private lateinit var commandRunner: CommandRunner
     private lateinit var refreshModeManager: RefreshModeManager
+    private lateinit var scrollSpeedManager: ScrollSpeedManager
     private lateinit var staticAODOpacityManager: StaticAODOpacityManager
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var buttonActionManager: ButtonActionManager
@@ -142,6 +143,7 @@ class A9AccessibilityService : AccessibilityService(),
             sharedPreferences,
             commandRunner
         )
+        scrollSpeedManager = ScrollSpeedManager(sharedPreferences, commandRunner)
         staticAODOpacityManager = StaticAODOpacityManager(
             sharedPreferences,
             commandRunner,
@@ -173,7 +175,8 @@ class A9AccessibilityService : AccessibilityService(),
         staticAODOpacityManager.applyMode()
         staticAODOpacityManager.applyReader()
         updateMaxBrightness(sharedPreferences)
-        updateScrollSpeed(sharedPreferences)
+        scrollSpeedManager.applyTimings()
+        scrollSpeedManager.apply()
     }
 
     override fun onInterrupt() {
@@ -276,7 +279,7 @@ class A9AccessibilityService : AccessibilityService(),
                     enableReaderModeText.setIsReader(staticAODOpacityManager.isReader)
                     staticAodText.visibility = staticAodVisibility
                     staticAodLinearLayout.visibility = staticAodVisibility
-                    showScrollSpeed(sharedPreferences)
+                    showScrollSpeed(scrollSpeedManager)
                     showColorsSection(sharedPreferences)
                     updateButtons(staticAODOpacityManager.currentOpacity, staticAODOpacityManager.isReader)
                     showColors(appColorsManager)
@@ -400,7 +403,7 @@ class A9AccessibilityService : AccessibilityService(),
                     updateButtons(refreshModeManager.currentMode)
                     updateButtons(staticAODOpacityManager.currentOpacity, staticAODOpacityManager.isReader)
                     bindColors(appColorsManager, sharedPreferences)
-                    bindScrollSpeed(sharedPreferences)
+                    bindScrollSpeed(scrollSpeedManager)
 
                     wm.addView(root, layoutParams)
                 }
@@ -446,6 +449,8 @@ class A9AccessibilityService : AccessibilityService(),
                 menuBinding.updateButtons(staticAODOpacityManager.currentOpacity, staticAODOpacityManager.isReader)
                 appColorsManager.onAppChange(pkgName)
                 menuBinding.showColors(appColorsManager)
+                scrollSpeedManager.onAppChange(pkgName)
+                menuBinding.showScrollSpeed(scrollSpeedManager)
             } catch (_: PackageManager.NameNotFoundException) {
             }
         }
@@ -459,18 +464,6 @@ class A9AccessibilityService : AccessibilityService(),
         commandRunner.runCommands(arrayOf(command))
     }
 
-    private fun updateScrollSpeed(sharedPreferences: SharedPreferences) = sharedPreferences.run {
-        val settle = getString("scroll_speed_settle", "150")?.toIntOrNull() ?: 150
-        val maxAfterLift = getString("scroll_speed_max_after_lift", "800")?.toIntOrNull() ?: 800
-        commandRunner.runCommands(
-            arrayOf(
-                Commands.SCROLL_SPEED_SETTLE(settle),
-                Commands.SCROLL_SPEED_MAX_AFTER_LIFT(maxAfterLift),
-                Commands.SCROLL_SPEED(getBoolean(SCROLL_SPEED_BOOST, false)),
-            )
-        )
-    }
-
     private fun updateMaxBrightness(sharedPreferences: SharedPreferences) = sharedPreferences.run {
         try{
             val brightness = Integer.parseInt(getString("override_max_brightness", "2000")?:"2000")
@@ -482,8 +475,13 @@ class A9AccessibilityService : AccessibilityService(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         when (key) {
-            SCROLL_SPEED_BOOST, "scroll_speed_settle", "scroll_speed_max_after_lift" -> {
-                sharedPreferences?.let { updateScrollSpeed(it) }
+            SCROLL_SPEED_BOOST -> {
+                scrollSpeedManager.apply()
+                menuBinding.showScrollSpeed(scrollSpeedManager)
+            }
+
+            SCROLL_SPEED_SETTLE, SCROLL_SPEED_MAX_AFTER_LIFT -> {
+                scrollSpeedManager.applyTimings()
             }
 
             "override_max_brightness" -> {
