@@ -60,6 +60,12 @@ def read_system_sdk(build_prop_path):
                 return int(line.split("=", 1)[1])
     raise ValueError(f"ro.build.version.sdk not found in {build_prop_path}")
 
+# The last level of config_autoBrightnessLevels in treble-overlay-Hisense-HLTE556N.apk. From there on the curve
+# is 1.0, which the mirroring for the frontlight turns into a frontlight that is off.
+AUTO_BRIGHTNESS_CURVE_END_LUX = 150.0
+# Set by InkLine OS Settings.
+BACKLIGHT_OFF_LUX_SETTING = "inklineos_backlight_off_lux"
+
 keep_scale_count = 0
 def patch_OverrideAnimatorScale(instruction):
     global keep_scale_count
@@ -466,6 +472,44 @@ def patch_services_jar():
             method = MethodDetails(name = "readFile", return_type = "Ljava/lang/String;"),
             action = patch_readFile,
         )
+
+    def patch_AddInkScaledLux(smali_file):
+        smali_class = smali_file.smali_class
+        if smali_class.class_name != "Lcom/android/server/display/AutomaticBrightnessController;":
+            return
+        smali_class.items.append((
+            'method',
+            SmaliMethod(
+                '.method public static inkScaledLux(Landroid/content/Context;F)F',
+                smali_class,
+                initial_instructions = [
+                    '.locals 3',
+                    'invoke-virtual {p0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;',
+                    'move-result-object v0',
+                    f'const-string v1, "{BACKLIGHT_OFF_LUX_SETTING}"',
+                    f'const v2, {float_bits(AUTO_BRIGHTNESS_CURVE_END_LUX)}',
+                    'invoke-static {v0, v1, v2}, Landroid/provider/Settings$Secure;->getFloat(Landroid/content/ContentResolver;Ljava/lang/String;F)F',
+                    'move-result v1',
+                    'const/4 v0, 0x0',
+                    'cmpl-float v0, v1, v0',
+                    'if-lez v0, :keep_lux',
+                    'div-float v1, v2, v1',
+                    'mul-float p1, p1, v1',
+                    ':keep_lux',
+                    'return p1',
+                ]
+            )
+        ))
+
+    def patch_ScaleLuxForBacklightThreshold(instruction):
+        controller = instruction.parent.parent.class_name
+        register = instruction.get_n_free_registers(1)[0]
+        instruction.expand_before([
+            f'iget-object {register}, p0, {controller}->mContext:Landroid/content/Context;',
+            f'invoke-static {{{register}, {instruction.registers[1]}}}, {controller}->inkScaledLux(Landroid/content/Context;F)F',
+            f'move-result {register}',
+        ])
+        instruction.registers[1] = register
 
     def patch_GetBrightness(instruction):
         value = "0x0" if "Adjustment" in instruction.method else "0x3f800000"
@@ -1127,6 +1171,19 @@ def patch_services_jar():
             FilePatch(
                 file_patterns = [r"AutomaticBrightnessController\S*\.smali"],
                 patches = [
+                    InstructionPatch(action = patch_AddInkScaledLux),
+                    InstructionPatch(
+                        # The curve is squeezed along the lux axis, so that it reaches the frontlight's off at the
+                        # threshold set in InkLine OS Settings instead of at its last level. The hysteresis
+                        # thresholds stay in real lux.
+                        instruction = InstructionDetails(
+                            InstructionType.METHOD_INVOKE,
+                            method = Matcher.regex(r"(getBrightness|addUserDataPoint)$"),
+                            class_name = Matcher.regex(r".*BrightnessMappingStrategy.*"),
+                            param_types = Matcher.regex(r"F"),
+                        ),
+                        action = patch_ScaleLuxForBacklightThreshold
+                    ),
                     InstructionPatch(
                         instruction = InstructionDetails(
                             InstructionType.METHOD_INVOKE,
