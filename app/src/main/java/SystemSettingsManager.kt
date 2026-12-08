@@ -5,6 +5,7 @@ import android.os.Looper
 import android.provider.Settings
 
 object SystemSettingsManager {
+    private const val NIGHT_DISPLAY_ACTIVATED = "night_display_activated"
     private const val NIGHT_DISPLAY_COLOR_TEMPERATURE = "night_display_color_temperature"
     private const val AOSP_DEFAULT_NIGHT_LIGHT_TEMPERATURE = 2850
 
@@ -45,21 +46,15 @@ object SystemSettingsManager {
         }, BRIGHTNESS_STEP_HOLD_MS)
     }
 
-    fun setNightLightMode(context: Context, nightLightMode: NightLightMode) {
+    fun setNightLightActivated(context: Context, activated: Boolean) {
         try {
-            val contentResolver = context.applicationContext.contentResolver
             Settings.Secure.putInt(
-                contentResolver,
-                "night_display_activated",
-                if (nightLightMode == NightLightMode.Disabled) 0 else 1
+                context.applicationContext.contentResolver,
+                NIGHT_DISPLAY_ACTIVATED,
+                if (activated) 1 else 0,
             )
-            Settings.Secure.putInt(
-                contentResolver,
-                "night_display_auto_mode",
-                if (nightLightMode != NightLightMode.Auto) 0 else 1
-            )
-           forceUpdate(context)
-        } catch (e: Exception) {
+            forceUpdate(context)
+        } catch (e: SecurityException) {
             e.printStackTrace()
         }
     }
@@ -69,12 +64,12 @@ object SystemSettingsManager {
         try{
             val currentSetting = Settings.Secure.getInt(
                 contentResolver,
-                "night_display_activated",
+                NIGHT_DISPLAY_ACTIVATED,
                 0
             )
             Settings.Secure.putInt(
                 contentResolver,
-                "night_display_activated",
+                NIGHT_DISPLAY_ACTIVATED,
                 currentSetting xor 1
             )
             forceUpdate(context)
@@ -83,36 +78,8 @@ object SystemSettingsManager {
         }
     }
 
-    fun getNightLightMode(context: Context): NightLightMode {
-        val contentResolver = context.applicationContext.contentResolver
-        return try {
-            when {
-                Settings.Secure.getInt(
-                    contentResolver,
-                    "night_display_activated",
-                    0
-                ) == 0 -> NightLightMode.Disabled
-                Settings.Secure.getInt(
-                    contentResolver,
-                    "night_display_auto_mode",
-                    0
-                ) == 0 -> NightLightMode.Manual
-                else -> NightLightMode.Auto
-            }
-        } catch (e: Exception) {
-            NightLightMode.Disabled
-        }
-    }
-
-    fun setNextNightLightMode(context: Context): NightLightMode {
-        val nextMode = when(getNightLightMode(context)){
-            NightLightMode.Manual -> NightLightMode.Auto
-            NightLightMode.Auto -> NightLightMode.Disabled
-            else -> NightLightMode.Manual
-        }
-        setNightLightMode(context, nextMode)
-        return nextMode
-    }
+    fun isNightLightActivated(context: Context): Boolean =
+        Settings.Secure.getInt(context.applicationContext.contentResolver, NIGHT_DISPLAY_ACTIVATED, 0) != 0
 
     fun getNightLightTemperature(context: Context): Int =
         Settings.Secure.getInt(
@@ -163,11 +130,5 @@ object SystemSettingsManager {
         } catch (e: SecurityException) {
             e.printStackTrace()
         }
-    }
-
-    enum class NightLightMode {
-        Manual,
-        Auto,
-        Disabled
     }
 }

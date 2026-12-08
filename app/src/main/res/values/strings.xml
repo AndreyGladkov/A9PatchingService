@@ -21,4 +21,8 @@
     <string name="reader_off">Reader OFF</string>
     <string name="scroll_speed_on">Scroll ON</string>
     <string name="scroll_speed_off">Scroll OFF</string>
+    <string name="dimmer">Dimmer</string>
+    <string name="brighter">Brighter</string>
+    <string name="colder">Colder</string>
+    <string name="warmer">Warmer</string>
 </resources>

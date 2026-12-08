@@ -166,6 +166,12 @@
             android:layout_height="24dp"
             android:src="@drawable/baseline_brightness_high_24_dark" />
 
+        <ImageButton
+            android:id="@+id/light_minus"
+            style="@style/MenuStepButtonStyle"
+            android:contentDescription="@string/dimmer"
+            android:src="@drawable/ic_step_minus" />
+
         <SeekBar
             android:id="@+id/light_seekbar"
             android:layout_width="0dp"
@@ -175,13 +181,11 @@
             android:progressDrawable="@drawable/menu_seekbar_track"
             android:thumbTint="@color/black" />
 
-        <Button
-            android:id="@+id/button_night"
-            style="@style/SegmentButtonStyle"
-            android:layout_width="@dimen/menu_night_mode_width"
-            android:layout_height="@dimen/menu_control_height"
-            android:background="@drawable/segmented_frame"
-            android:text="Manual" />
+        <ImageButton
+            android:id="@+id/light_plus"
+            style="@style/MenuStepButtonStyle"
+            android:contentDescription="@string/brighter"
+            android:src="@drawable/ic_step_plus" />
     </LinearLayout>
 
     <LinearLayout
@@ -196,16 +200,26 @@
             android:layout_height="24dp"
             android:src="@drawable/baseline_moon_24" />
 
+        <ImageButton
+            android:id="@+id/warmth_minus"
+            style="@style/MenuStepButtonStyle"
+            android:contentDescription="@string/colder"
+            android:src="@drawable/ic_step_minus" />
+
         <SeekBar
             android:id="@+id/warmth_seekbar"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="@dimen/menu_night_mode_width"
             android:paddingVertical="8dp"
             android:progressDrawable="@drawable/menu_seekbar_track"
             android:thumbTint="@color/black" />
 
+        <ImageButton
+            android:id="@+id/warmth_plus"
+            style="@style/MenuStepButtonStyle"
+            android:contentDescription="@string/warmer"
+            android:src="@drawable/ic_step_plus" />
     </LinearLayout>
 
     <LinearLayout

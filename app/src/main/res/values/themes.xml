@@ -58,6 +58,15 @@
         <item name="android:autoSizeStepGranularity">1sp</item>
     </style>
 
+    <style name="MenuStepButtonStyle">
+        <item name="android:layout_width">@dimen/menu_control_height</item>
+        <item name="android:layout_height">@dimen/menu_control_height</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginVertical">4dp</item>
+        <item name="android:background">@drawable/step_button_frame</item>
+        <item name="android:scaleType">center</item>
+    </style>
+
     <style name="DayNightSwitchStyle">
         <item name="android:thumb">@drawable/switch_thumb_selector</item>
         <item name="android:track">@drawable/switch_track_selector</item>

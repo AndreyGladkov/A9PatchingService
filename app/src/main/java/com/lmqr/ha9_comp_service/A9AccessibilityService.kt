@@ -391,6 +391,9 @@ class A9AccessibilityService : AccessibilityService(),
 
                         }
                     )
+                    lightSeekbar.bindSteps(lightMinus, lightPlus, { it - 1 }, { it + 1 }) {
+                        SystemSettingsManager.setBrightnessSetting(this@A9AccessibilityService, it + 1)
+                    }
 
                     bindNightLight(this@A9AccessibilityService)
 
