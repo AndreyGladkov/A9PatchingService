@@ -1,4 +1,5 @@
 from smali_patcher import *
+import argparse
 import base64
 import glob
 import hashlib
@@ -1850,14 +1851,22 @@ INK_APPS = {
     "InkCalculator": ["d/system/product/app/ExactCalculator"],
     "InkCalendar": ["d/system/product/app/Etar"],
     "InkGallery": ["d/system/product/app/Glimpse", "d/system/product/app/Gallery2"],
+    "InkMusic": ["d/system/product/app/Twelve"],
 }
+# InkLine OS Settings belongs to the system itself, so the image without the Ink apps keeps it.
+INK_SYSTEM_APPS = ["InkLineOSSettings"]
 # Apps installed into priv-app, with the privileged permissions they request: Android refuses to boot
-# with a privileged app whose privileged permissions are not listed. Ink Launcher must be privileged for
-# Android to keep the priority of its home filter, which makes it the default over Trebuchet.
+# with a privileged app whose privileged permissions are not listed.
 INK_PRIVILEGED_APPS = {
     "InkLauncher": ("io.github.andreygladkov.inklauncher", ["android.permission.PACKAGE_USAGE_STATS"]),
-    "InkLineOSSettings": ("io.github.andreygladkov.inklineos.settings", ["android.permission.MODIFY_PHONE_STATE"]),
+    "InkLineOSSettings": ("io.github.andreygladkov.inklineos.settings", ["android.permission.MODIFY_PHONE_STATE",
+                                                                         "android.permission.WRITE_SECURE_SETTINGS",
+                                                                         "android.permission.OBSERVE_ROLE_HOLDERS",
+                                                                         "android.permission.PACKAGE_USAGE_STATS"]),
 }
+# The partial offline mode of InkLine OS Settings cuts apps off through a firewall chain, which needs
+# NETWORK_SETTINGS, a permission only apps signed with the platform key get.
+INK_PLATFORM_APPS = ["InkLineOSSettings"]
 # A9 Service, in /system/priv-app, turns the offline mode of InkLine OS Settings on and off from the E-Ink button.
 A9SERVICE_PRIVILEGED_PERMISSIONS = ["io.github.andreygladkov.inklineos.settings.permission.CONTROL"]
 # Runtime permissions Android grants to these system apps on first boot, which the user can still revoke.
@@ -1874,6 +1883,10 @@ INK_PRELOAD_APPS = {
     "InkWeather": ("io.github.andreygladkov.inkweather", []),
     "InkTasks": ("io.github.andreygladkov.inktasks", ["android.permission.POST_NOTIFICATIONS"]),
 }
+# Ink Launcher and Trebuchet both handle HOME with the same priority, so nothing makes either the default:
+# the first boot gives Ink Launcher the HOME role, once, and the user is free to pick another launcher later.
+INK_HOME_PACKAGE = "io.github.andreygladkov.inklauncher"
+INK_HOME_MARKER = "persist.sys.ink.home_assigned"
 INK_PRELOAD_DIR = "/system/etc/ink-preload"
 INK_PRELOAD_SCRIPT = "/system/bin/a9-ink-preload.sh"
 
@@ -1913,24 +1926,45 @@ def install_ink_keyboard():
     logging.info("Replacing the AOSP keyboard with Ink Keyboard...")
     install_system_app("InkKeyboard", INK_KEYBOARD_APK, ["d/system/product/app/LatinIME"])
 
-def install_ink_apps():
-    missing = [name for name in [*INK_APPS, *INK_PRELOAD_APPS]
+def install_ink_apps(platform_key_matches, with_ink_apps):
+    names = list(INK_APPS) if with_ink_apps else INK_SYSTEM_APPS
+    preloads = list(INK_PRELOAD_APPS) if with_ink_apps else []
+    missing = [name for name in [*names, *preloads]
                if not os.path.isfile(os.path.join(INK_APPS_DIR, f"{name}.apk"))]
     if missing:
         logging.warning(f"{INK_APPS_DIR} lacks {', '.join(missing)}: keeping the stock apps.")
         return
-    logging.info("Replacing the stock apps with the Ink apps...")
-    for name, replaces in INK_APPS.items():
-        install_system_app(name, os.path.join(INK_APPS_DIR, f"{name}.apk"), replaces,
-                           privileged = name in INK_PRIVILEGED_APPS)
-    for package, permissions in INK_PRIVILEGED_APPS.values():
-        allow_privileged_permissions(package, permissions)
+    if with_ink_apps:
+        logging.info("Replacing the stock apps with the Ink apps...")
+    else:
+        logging.info(f"Installing {', '.join(names)} and keeping the stock apps...")
+    for name in names:
+        apk = os.path.join(INK_APPS_DIR, f"{name}.apk")
+        privileged = name in INK_PRIVILEGED_APPS
+        if name in INK_PLATFORM_APPS and platform_key_matches:
+            signed = signed_with_platform_key(apk)
+            install_system_app(name, signed, INK_APPS[name], privileged = privileged)
+            os.remove(signed)
+        else:
+            install_system_app(name, apk, INK_APPS[name], privileged = privileged)
+        if privileged:
+            allow_privileged_permissions(*INK_PRIVILEGED_APPS[name])
     allow_privileged_permissions("com.lmqr.ha9_comp_service", A9SERVICE_PRIVILEGED_PERMISSIONS, partition = "")
+    if not with_ink_apps:
+        return
     grant_default_permissions()
     replace_file("d/system/product/overlay/a9-eink-ink-apps.apk")
     replace_file("d/system/product/overlay/a9-eink-ink-launcher.apk")
     replace_file("d/system/product/overlay/a9-eink-ink-telecom.apk")
     install_ink_preload_apps()
+
+# By default apksigner also writes a v4 signature to an .idsig file. Android verifies a v4 signature through
+# fs-verity, which fails for an app in /system, and then drops the package.
+def signed_with_platform_key(apk):
+    signed = f"{os.path.splitext(os.path.basename(apk))[0]}-platform.apk"
+    run_command(f'apksigner sign --key ../platform.pk8 --cert ../platform.x509.pem --v4-signing-enabled false '
+                f'--out "{signed}" "{apk}"')
+    return signed
 
 # Android reads the allowlist of a privileged app only from the partition the app is installed on.
 def allow_privileged_permissions(package, permissions, partition = "product/"):
@@ -1974,6 +2008,10 @@ def install_ink_preload_apps():
             '#!/system/bin/sh\n'
             # pm install fails while the user's storage is still locked behind the PIN
             'until [ "$(getprop sys.user.0.ce_available)" = true ]; do sleep 10; done\n'
+            f'if [ "$(getprop {INK_HOME_MARKER})" != 1 ] && '
+            f'/system/bin/cmd role add-role-holder android.app.role.HOME {INK_HOME_PACKAGE}; then\n'
+            f'    setprop {INK_HOME_MARKER} 1\n'
+            'fi\n'
         )
         for name, (package, permissions) in INK_PRELOAD_APPS.items():
             marker = f"persist.sys.ink.preloaded.{name}"
@@ -2002,11 +2040,13 @@ def install_ink_preload_apps():
     subprocess.run(["setfattr", "-n", "security.selinux", "-v", "u:object_r:system_file:s0", rc_path])
 
 def main():
-    if len(sys.argv) != 2:
-        logging.error("Usage: sudo python patch_system_img.py [/path/to/system.img]")
-        exit_now(1)
+    parser = argparse.ArgumentParser(description = "Patch a LineageOS GSI system.img for the Hisense A9.")
+    parser.add_argument("--without-ink-apps", action = "store_true",
+                        help = "keep the stock apps, installing only InkLine OS Settings and Ink Keyboard")
+    parser.add_argument("system_img")
+    args = parser.parse_args()
 
-    src_file = os.path.abspath(sys.argv[1])
+    src_file = os.path.abspath(args.system_img)
     if not os.path.exists(src_file):
         logging.error(f"File not found: {src_file}")
         exit_now(1)
@@ -2042,7 +2082,10 @@ def main():
         replace_file("d/system/app/ims-caf-u.apk")
         replace_file("d/system/etc/hosts")
         install_ink_keyboard()
-        install_ink_apps()
+        if not platform_key_matches:
+            logging.warning("GSI is not signed with ../platform.x509.pem: InkLine OS Settings keeps its own "
+                            "signature and its partial offline mode is unavailable.")
+        install_ink_apps(platform_key_matches, with_ink_apps = not args.without_ink_apps)
         update_build_prop()
         if platform_key_matches:
             if os.path.isdir("d/system/product/priv-app/Dialer"):
