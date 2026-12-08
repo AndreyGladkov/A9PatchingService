@@ -18,9 +18,15 @@ class InkLineOffline(private val context: Context) {
 
     fun toggle() = context.sendBroadcast(Intent(ACTION_TOGGLE).setPackage(PACKAGE))
 
-    fun listen(onState: (Boolean) -> Unit) {
+    fun listen(onState: (OfflineStrip.Kind?) -> Unit) {
         receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = onState(intent.getBooleanExtra(EXTRA_ON, false))
+            override fun onReceive(context: Context, intent: Intent) = onState(
+                when {
+                    !intent.getBooleanExtra(EXTRA_ON, false) -> null
+                    intent.getBooleanExtra(EXTRA_PARTIAL, false) -> OfflineStrip.Kind.PARTIAL
+                    else -> OfflineStrip.Kind.FULL
+                },
+            )
         }.also { context.registerReceiver(it, IntentFilter(ACTION_STATE), PERMISSION_CONTROL, null) }
         if (isInstalled) context.sendBroadcast(Intent(ACTION_REQUEST_STATE).setPackage(PACKAGE))
     }
@@ -37,6 +43,7 @@ class InkLineOffline(private val context: Context) {
         private const val ACTION_REQUEST_STATE = "$PACKAGE.action.REQUEST_OFFLINE_STATE"
         private const val ACTION_STATE = "$PACKAGE.action.OFFLINE_STATE"
         private const val EXTRA_ON = "on"
+        private const val EXTRA_PARTIAL = "partial"
 
         fun isInstalled(context: Context): Boolean = try {
             context.packageManager.getPackageInfo(PACKAGE, 0)

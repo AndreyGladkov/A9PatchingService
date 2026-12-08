@@ -4,6 +4,7 @@ import SystemSettingsManager
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -72,6 +73,7 @@ class A9AccessibilityService : AccessibilityService(),
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     isScreenOn = false
+                    offlineStrip.onLocked()
                     menuBinding.close()
                     if (sharedPreferences.getBoolean("refresh_on_lock", false))
                         handler.postDelayed({
@@ -85,9 +87,11 @@ class A9AccessibilityService : AccessibilityService(),
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenOn = true
+                    if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) offlineStrip.onUnlocked()
                     if (sharedPreferences.getBoolean("refresh_on_lock", false))
                         refreshModeManager.applyMode()
                 }
+                Intent.ACTION_USER_PRESENT -> offlineStrip.onUnlocked()
             }
         }
     }
@@ -159,6 +163,7 @@ class A9AccessibilityService : AccessibilityService(),
         val filterScreen = IntentFilter()
         filterScreen.addAction(Intent.ACTION_SCREEN_ON)
         filterScreen.addAction(Intent.ACTION_SCREEN_OFF)
+        filterScreen.addAction(Intent.ACTION_USER_PRESENT)
         registerReceiver(receiver, filterScreen)
 
         val filterEink = IntentFilter()
