@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import com.lmqr.ha9_comp_service.command_runners.CommandRunner
 
-class ButtonActionManager(commandRunner: CommandRunner) {
+class ButtonActionManager(commandRunner: CommandRunner, context: Context) {
     private val buttonCommands = mapOf(
         "clear" to ClearScreenButtonAction(commandRunner),
         "next_track" to NextTrackButtonAction(),
@@ -16,6 +16,7 @@ class ButtonActionManager(commandRunner: CommandRunner) {
         "toggle_night_light" to ToggleNightLightAction(),
         "toggle_backlight" to ToggleBacklightAction(),
         "offline" to ToggleOfflineAction(),
+        "flashlight" to ToggleFlashlightAction(context),
     ).withDefault { DummyButtonAction() }
 
     fun executeLongPress(context: Context){
@@ -35,7 +36,7 @@ class ButtonActionManager(commandRunner: CommandRunner) {
     }
 
     fun executeDoublePressScreenOff(context: Context){
-        buttonCommands[PreferenceManager.getDefaultSharedPreferences(context).getString("double_press_eink_action_screen_off", "dummy")]?.execute(context)
+        buttonCommands[PreferenceManager.getDefaultSharedPreferences(context).getString("double_press_eink_action_screen_off", "flashlight")]?.execute(context)
     }
 
     fun executeSinglePressScreenOff(context: Context){

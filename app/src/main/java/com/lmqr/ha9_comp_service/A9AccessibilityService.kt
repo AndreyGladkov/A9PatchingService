@@ -155,7 +155,7 @@ class A9AccessibilityService : AccessibilityService(),
             resources.getStringArray(R.array.static_lockscreen_bg_opacity_values).map(Integer::parseInt).toIntArray(),
         )
 
-        buttonActionManager = ButtonActionManager(commandRunner)
+        buttonActionManager = ButtonActionManager(commandRunner, this)
         appColorsManager = AppColorsManager(sharedPreferences, commandRunner)
         inkLineOffline = InkLineOffline(this)
         offlineStrip = OfflineStrip(this)
@@ -198,7 +198,7 @@ class A9AccessibilityService : AccessibilityService(),
             }
 
             override fun onDoublePress() {
-                if(isScreenOn)
+                if(isScreenOn && !getSystemService(KeyguardManager::class.java).isKeyguardLocked)
                     buttonActionManager.executeDoublePress(this@A9AccessibilityService)
                 else
                     buttonActionManager.executeDoublePressScreenOff(this@A9AccessibilityService)
