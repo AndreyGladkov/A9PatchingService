@@ -9,6 +9,7 @@ object Commands {
     fun SCROLL_SPEED_MAX_AFTER_LIFT(ms: Int) = "tsm${ms}"
 
     const val FORCE_CLEAR = "r"
+    const val RESET_TOUCH = "tchr"
     const val COMMIT_BITMAP = "cm"
     const val SPEED_CLEAR = "c"
     const val SPEED_BALANCED = "b"

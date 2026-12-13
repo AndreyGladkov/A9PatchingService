@@ -115,6 +115,23 @@ void epdForceClear() {
     close(fd);
 }
 
+/* The maXTouch driver of the A9 resets the controller on a write here and initialises it again, which also
+   recalibrates it: the way out when water on the panel left it reporting no touches. Takes about 0.8 s. */
+void resetTouchController() {
+    const char* filePath = "/sys/bus/i2c/devices/2-004b/chip_reset";
+    int fd = open(filePath, O_WRONLY);
+    if (fd == -1) {
+        LOGE("Error writing to %s: %s\n", filePath, strerror(errno));
+        return;
+    }
+    if (write(fd, "1", 1) == -1) {
+        LOGE("Error writing to %s: %s\n", filePath, strerror(errno));
+    } else {
+        LOGI("Touch controller reset");
+    }
+    close(fd);
+}
+
 void epdCommitBitmap() {
     const char* filePath = "/sys/devices/platform/soc/soc:qcom,dsi-display-primary/epd_commit_bitmap";
     int fd = open(filePath, O_WRONLY);
@@ -366,6 +383,8 @@ void processCommand(const char* command) {
         epdCommitBitmap();
     } else if (strcmp(command, "r") == 0) {
         epdForceClear();
+    } else if (strcmp(command, "tchr") == 0) {
+        resetTouchController();
     } else if (strcmp(command, "c") == 0) {
         setAppDisplayMode("515");
     } else if (strcmp(command, "b") == 0) {

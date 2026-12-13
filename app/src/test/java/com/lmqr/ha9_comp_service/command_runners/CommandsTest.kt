@@ -11,4 +11,9 @@ class CommandsTest {
         assertEquals("tsd300", Commands.SCROLL_SPEED_SETTLE(300))
         assertEquals("tsm800", Commands.SCROLL_SPEED_MAX_AFTER_LIFT(800))
     }
+
+    @Test
+    fun theTouchResetMatchesTheDaemonProtocol() {
+        assertEquals("tchr", Commands.RESET_TOUCH)
+    }
 }

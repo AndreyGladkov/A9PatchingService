@@ -17,6 +17,7 @@ class ButtonActionManager(commandRunner: CommandRunner, context: Context) {
         "toggle_backlight" to ToggleBacklightAction(),
         "offline" to ToggleOfflineAction(),
         "flashlight" to ToggleFlashlightAction(context),
+        "reset_touch" to ResetTouchButtonAction(commandRunner),
     ).withDefault { DummyButtonAction() }
 
     fun executeLongPress(context: Context){
@@ -39,7 +40,20 @@ class ButtonActionManager(commandRunner: CommandRunner, context: Context) {
         buttonCommands[PreferenceManager.getDefaultSharedPreferences(context).getString("double_press_eink_action_screen_off", "flashlight")]?.execute(context)
     }
 
+    fun executeSinglePressLocked(context: Context){
+        buttonCommands[PreferenceManager.getDefaultSharedPreferences(context).getString("single_press_eink_action_locked", "reset_touch")]?.execute(context)
+    }
+
     fun executeSinglePressScreenOff(context: Context){
         buttonCommands[PreferenceManager.getDefaultSharedPreferences(context).getString("single_press_eink_action_screen_off", "dummy")]?.execute(context)
     }
+}
+
+enum class SinglePressState { UNLOCKED, LOCKED, SCREEN_OFF }
+
+/** Locked wins over screen off: on the always-on display the phone is both, and a single press resets the touchscreen there. */
+fun singlePressState(isScreenOn: Boolean, isLocked: Boolean): SinglePressState = when {
+    isLocked -> SinglePressState.LOCKED
+    isScreenOn -> SinglePressState.UNLOCKED
+    else -> SinglePressState.SCREEN_OFF
 }

@@ -36,6 +36,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.preference.PreferenceManager
 import com.lmqr.ha9_comp_service.button_mapper.ButtonActionManager
+import com.lmqr.ha9_comp_service.button_mapper.SinglePressState
+import com.lmqr.ha9_comp_service.button_mapper.singlePressState
 import com.lmqr.ha9_comp_service.colors.AppColorsManager
 import com.lmqr.ha9_comp_service.colors.ColorKeys
 import com.lmqr.ha9_comp_service.colors.bindColors
@@ -191,10 +193,12 @@ class A9AccessibilityService : AccessibilityService(),
     private val hardwareGestureDetector = HardwareGestureDetector(
         object: HardwareGestureDetector.OnGestureListener{
             override fun onSinglePress() {
-                if(isScreenOn)
-                    buttonActionManager.executeSinglePress(this@A9AccessibilityService)
-                else
-                    buttonActionManager.executeSinglePressScreenOff(this@A9AccessibilityService)
+                val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                when (singlePressState(isScreenOn, isLocked)) {
+                    SinglePressState.UNLOCKED -> buttonActionManager.executeSinglePress(this@A9AccessibilityService)
+                    SinglePressState.LOCKED -> buttonActionManager.executeSinglePressLocked(this@A9AccessibilityService)
+                    SinglePressState.SCREEN_OFF -> buttonActionManager.executeSinglePressScreenOff(this@A9AccessibilityService)
+                }
             }
 
             override fun onDoublePress() {

@@ -30,6 +30,15 @@
             app:dialogTitle="Choose an action for long press" />
 
         <ListPreference
+            app:key="single_press_eink_action_locked"
+            app:title="Single Press Action (Locked)"
+            app:summary="Select an action for single button press when the phone is locked, also on the always-on display. Resetting the touchscreen brings it back when it stops responding, as after water on the screen: wipe the screen first"
+            app:entries="@array/button_action_entries_screen_off"
+            app:entryValues="@array/button_action_values_screen_off"
+            app:defaultValue="reset_touch"
+            app:dialogTitle="Choose an action for single press when the phone is locked" />
+
+        <ListPreference
             app:key="single_press_eink_action_screen_off"
             app:title="Single Press Action (Screen off)"
             app:summary="Select an action for single button press when screen is off"
