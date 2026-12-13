@@ -1861,11 +1861,10 @@ INK_PRIVILEGED_APPS = {
     "InkLauncher": ("io.github.andreygladkov.inklauncher", ["android.permission.PACKAGE_USAGE_STATS"]),
     "InkLineOSSettings": ("io.github.andreygladkov.inklineos.settings", ["android.permission.MODIFY_PHONE_STATE",
                                                                          "android.permission.WRITE_SECURE_SETTINGS",
-                                                                         "android.permission.OBSERVE_ROLE_HOLDERS",
                                                                          "android.permission.PACKAGE_USAGE_STATS"]),
 }
-# The partial offline mode of InkLine OS Settings cuts apps off through a firewall chain, which needs
-# NETWORK_SETTINGS, a permission only apps signed with the platform key get.
+# The offline mode of InkLine OS Settings turns Wi-Fi off through NETWORK_SETTINGS, a permission only apps
+# signed with the platform key get.
 INK_PLATFORM_APPS = ["InkLineOSSettings"]
 # A9 Service, in /system/priv-app, turns the offline mode of InkLine OS Settings on and off from the E-Ink button.
 A9SERVICE_PRIVILEGED_PERMISSIONS = ["io.github.andreygladkov.inklineos.settings.permission.CONTROL"]
