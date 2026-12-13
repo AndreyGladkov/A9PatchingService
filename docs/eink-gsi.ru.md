@@ -2,7 +2,7 @@
 
 InkLine OS — образ `system` для Hisense A9 (HLTE556N) с приложениями, сделанными под его e-ink экран. Собран из исходников на основе LineageOS 23.2 GSI (Android 16). Прежние релизы назывались E-ink LineageOS 23.2.
 
-Скачать: [релиз eink-gsi-20261212](https://github.com/AndreyGladkov/A9PatchingService/releases/tag/eink-gsi-20261212) — образ `a9-eink-lineage-23.2-20261212.img.xz` с Ink-приложениями или `a9-eink-lineage-23.2-20261212-no-ink.img.xz` со стоковыми приложениями LineageOS, модуль `a9_eink_composer-v5.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
+Скачать: [релиз eink-gsi-20261212](https://github.com/AndreyGladkov/InkLineOS/releases/tag/eink-gsi-20261212) — образ `a9-eink-lineage-23.2-20261212.img.xz` с Ink-приложениями или `a9-eink-lineage-23.2-20261212-no-ink.img.xz` со стоковыми приложениями LineageOS, модуль `a9_eink_composer-v5.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
 
 ## Отказ от ответственности
 
@@ -10,7 +10,7 @@ InkLine OS — образ `system` для Hisense A9 (HLTE556N) с прилож�
 
 ## Что нового
 
-Список изменений каждой версии — в описании её [релиза](https://github.com/AndreyGladkov/A9PatchingService/releases).
+Список изменений каждой версии — в описании её [релиза](https://github.com/AndreyGladkov/InkLineOS/releases); образы до 20261128 — в [релизах A9PatchingService](https://github.com/AndreyGladkov/A9PatchingService/releases).
 
 ## Что внутри
 

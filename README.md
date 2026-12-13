@@ -19,7 +19,7 @@ Flashing the resulting file is done the same as any other system.img
 
 ## Android 16 GSIs
 
-InkLine OS, a ready image built from source on LineageOS 23.2 with apps made for e-ink, and a Magisk module for flash-free scrolling: [latest release](https://github.com/AndreyGladkov/A9PatchingService/releases/tag/eink-gsi-20261212), [docs/eink-gsi.ru.md](docs/eink-gsi.ru.md) (Russian).
+InkLine OS, a ready image built from source on LineageOS 23.2 with apps made for e-ink, and a Magisk module for flash-free scrolling: [releases](https://github.com/AndreyGladkov/InkLineOS/releases/latest), [docs/eink-gsi.ru.md](docs/eink-gsi.ru.md) (Russian).
 
 Tested with LineageOS 23.2 (Android 16 QPR2) by MisterZtr on the stock Android 11 vendor.
 
