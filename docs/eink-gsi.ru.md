@@ -1,25 +1,16 @@
-# E-ink LineageOS 23.2 (Android 16) для Hisense A9
+# InkLine OS для Hisense A9
 
-Образ `system` для Hisense A9 (HLTE556N) на основе LineageOS 23.2 GSI, собранный из исходников, с e-ink-доработками.
+InkLine OS — образ `system` для Hisense A9 (HLTE556N) с приложениями, сделанными под его e-ink экран. Собран из исходников на основе LineageOS 23.2 GSI (Android 16). Прежние релизы назывались E-ink LineageOS 23.2.
 
-Скачать: [релиз eink-gsi-20261108.2](https://github.com/AndreyGladkov/A9PatchingService/releases/tag/eink-gsi-20261108.2) — образ `a9-eink-lineage-23.2-20261108.2.img.xz`, модуль `a9_eink_composer-v5.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
+Скачать: [релиз eink-gsi-20261212](https://github.com/AndreyGladkov/A9PatchingService/releases/tag/eink-gsi-20261212) — образ `a9-eink-lineage-23.2-20261212.img.xz` с Ink-приложениями или `a9-eink-lineage-23.2-20261212-no-ink.img.xz` со стоковыми приложениями LineageOS, модуль `a9_eink_composer-v5.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
 
 ## Отказ от ответственности
 
 Сборка сделана с участием LLM (ИИ-ассистента): код и патчи сделаны вместе с ним, я проверял их на своём A9. Это неофициальная любительская сборка, она не связана с LineageOS, Hisense или Google. Прошивка стирает данные и может оставить телефон незагружающимся. Всё предоставляется «как есть», без каких-либо гарантий: вы используете это на свой страх и риск, автор не отвечает за повреждения, потерю данных или «кирпич».
 
-## Что нового в 20261108.2
+## Что нового
 
-- **VoLTE.** Звонки в LTE идут через IMS и больше не переводят телефон на время разговора в 3G, поэтому работают и там, где 3G уже отключили. Конфигурация операторов в GSI помечает VoLTE недоступным для части операторов (в том числе t2), образ снимает этот запрет. Выключить VoLTE можно переключателем в настройках SIM-карты.
-
-## Что нового с 2026-11-07
-
-- **SMS и звонки в LTE.** В LTE модем A9 сам регистрируется в IMS, а в GSI не было службы IMS для Qualcomm, поэтому SMS не уходили и не приходили. Теперь в образе служба IMS из родной прошивки A9 (L2037.6.04.06.00) и точка доступа IMS.
-- **LTE разрешён по умолчанию.** Раньше чистая установка разрешала только 2G/3G.
-- **Строка состояния под e-ink.** Батарея процентом; незаполненные деления сигнала — точки вместо полупрозрачных серых палок, которые e-ink превращал в «крупу».
-- **Шрифт Golos Text** в интерфейсе вместо Roboto и Google Sans Flex.
-- Поле поиска в Настройках сохраняет обводку 2dp и во время ввода.
-- **Теплота подсветки** в плавающем меню: в A9 Service 3.8.1-colors.4 в строке Night light появился ползунок от холодного к тёплому.
+Список изменений каждой версии — в описании её [релиза](https://github.com/AndreyGladkov/A9PatchingService/releases).
 
 ## Что внутри
 
@@ -45,12 +36,12 @@
 1. Проверьте архив и распакуйте его:
    ```sh
    shasum -a 256 -c SHA256SUMS
-   xz -dk a9-eink-lineage-23.2-20261108.2.img.xz
+   xz -dk a9-eink-lineage-23.2-20261212.img.xz
    ```
 2. Перезагрузите телефон в fastbootd и прошейте `system`:
    ```sh
    adb reboot fastboot
-   fastboot flash system a9-eink-lineage-23.2-20261108.2.img
+   fastboot flash system a9-eink-lineage-23.2-20261212.img
    fastboot -w
    fastboot reboot
    ```
