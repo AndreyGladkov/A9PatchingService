@@ -14,8 +14,8 @@ android {
         applicationId = "com.lmqr.ha9_comp_service"
         minSdk = 27
         targetSdk = 27
-        versionCode = 49
-        versionName = "3.8.1-colors.9"
+        versionCode = 50
+        versionName = "3.8.1-colors.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
