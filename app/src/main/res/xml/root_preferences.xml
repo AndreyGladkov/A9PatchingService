@@ -167,6 +167,19 @@
             app:entries="@array/scroll_speed_max_after_lift_options"
             app:entryValues="@array/scroll_speed_max_after_lift_values"
             app:defaultValue="800" />
+
+        <SwitchPreferenceCompat
+            app:key="scroll_clean_area"
+            app:title="Clean Scrolled Area"
+            app:summary="After a scroll, run a full clear on the pixels Speed drew only: they flash and no traces remain, while headers and the status bar stay. Needs the a9_eink_display v6 Magisk module; without it the scrolled area is not cleaned at all."
+            app:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            app:key="scroll_clean_softly"
+            app:dependency="scroll_clean_area"
+            app:title="Soft Clean"
+            app:summary="Instead of the full clear, push the pixels Speed drew straight to white or black and draw grays from where Speed left them: the background does not flash black, but faint traces may remain."
+            app:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="Color Scheme">

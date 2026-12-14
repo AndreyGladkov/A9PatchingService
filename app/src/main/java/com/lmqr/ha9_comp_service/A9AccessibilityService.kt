@@ -107,6 +107,15 @@ class A9AccessibilityService : AccessibilityService(),
                     commandRunner.runCommands(arrayOf(Commands.FORCE_CLEAR))
                 }
 
+                "EINK_CLEAN_RECT" -> {
+                    commandRunner.runCommands(arrayOf(Commands.CLEAN_RECT(
+                        intent.getIntExtra("x", 0),
+                        intent.getIntExtra("y", 0),
+                        intent.getIntExtra("width", 0),
+                        intent.getIntExtra("height", 0),
+                    )))
+                }
+
                 "EINK_REFRESH_SPEED_CLEAR" -> {
                     refreshModeManager.changeMode(RefreshMode.CLEAR)
                 }
@@ -170,6 +179,7 @@ class A9AccessibilityService : AccessibilityService(),
 
         val filterEink = IntentFilter()
         filterEink.addAction("EINK_FORCE_CLEAR")
+        filterEink.addAction("EINK_CLEAN_RECT")
         filterEink.addAction("EINK_REFRESH_SPEED_CLEAR")
         filterEink.addAction("EINK_REFRESH_SPEED_BALANCED")
         filterEink.addAction("EINK_REFRESH_SPEED_SMOOTH")
@@ -182,7 +192,7 @@ class A9AccessibilityService : AccessibilityService(),
         staticAODOpacityManager.applyMode()
         staticAODOpacityManager.applyReader()
         updateMaxBrightness(sharedPreferences)
-        scrollSpeedManager.applyTimings()
+        scrollSpeedManager.applySettings()
         scrollSpeedManager.apply()
     }
 
@@ -489,8 +499,8 @@ class A9AccessibilityService : AccessibilityService(),
                 menuBinding.showScrollSpeed(scrollSpeedManager)
             }
 
-            SCROLL_SPEED_SETTLE, SCROLL_SPEED_MAX_AFTER_LIFT -> {
-                scrollSpeedManager.applyTimings()
+            SCROLL_SPEED_SETTLE, SCROLL_SPEED_MAX_AFTER_LIFT, SCROLL_CLEAN_AREA, SCROLL_CLEAN_SOFTLY -> {
+                scrollSpeedManager.applySettings()
             }
 
             "override_max_brightness" -> {

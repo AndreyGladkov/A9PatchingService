@@ -38,9 +38,26 @@ patch_composer "$WORK/patched" "$WORK/again"
 check "already patched composer is copied" "$?" 0
 check "copy keeps the patched hash" "$(composer_sha256 "$WORK/again")" "$COMPOSER_PATCHED_SHA256"
 
+cp "$ORIGINAL" "$WORK/no-transition"
+apply_no_transition_patch "$WORK/no-transition"
+check "v5 patch alone gives the v5 composer" "$(composer_sha256 "$WORK/no-transition")" "$COMPOSER_NO_TRANSITION_SHA256"
+patch_composer "$WORK/no-transition" "$WORK/upgraded"
+check "v5 composer is upgraded" "$?" 0
+check "upgrade gives the patched hash" "$(composer_sha256 "$WORK/upgraded")" "$COMPOSER_PATCHED_SHA256"
+
 head -c 4096 "$ORIGINAL" > "$WORK/other"
 patch_composer "$WORK/other" "$WORK/rejected"
 check "unknown composer is rejected" "$?" 2
+
+mkdir "$WORK/module"
+(
+    MODPATH=$WORK/module
+    abort() { exit 7; }
+    ui_print() { :; }
+    patch_composer() { exit 8; }
+    . "$HERE/../a9_eink_composer/customize.sh"
+)
+check "module without the library is not installed" "$?" 7
 
 [ "$failures" -eq 0 ] && echo "patch_composer: all tests passed"
 exit "$failures"

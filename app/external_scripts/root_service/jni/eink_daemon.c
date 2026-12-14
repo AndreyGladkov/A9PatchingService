@@ -13,7 +13,11 @@
 #include <sys/wait.h>
 #include <signal.h>
 #include <pthread.h>
+#include <sys/system_properties.h>
+#include <time.h>
+#include "clean_rect.h"
 #include "panel_activity.h"
+#include "scroll_clean.h"
 #include "touch_monitor.h"
 
 static const char* kTAG = "a9EinkService";
@@ -269,7 +273,8 @@ static pthread_mutex_t display_mode_lock = PTHREAD_MUTEX_INITIALIZER;
 static char app_display_mode[8];
 static int scroll_speed_enabled = 0;
 static int scroll_speed_active = 0;
-static int regional_clean_bits = 0;
+static int scroll_clean_variant = 0;
+static int scroll_clean_variant_in_speed = 0;
 
 void setAppDisplayMode(const char* value) {
     pthread_mutex_lock(&display_mode_lock);
@@ -286,12 +291,6 @@ void setAppDisplayMode(const char* value) {
  * 0x100 itself and 0x400 selects 1-bit ordered dithering in Balanced and Smooth.
  */
 #define DISPLAY_MODE_NO_TRANSITION 0x800
-/*
- * Read only by the lookUpTable hook in the composer's libReadingModeEngine.so replacement: blocks
- * drawn by Speed carrying 0x1000 are cleaned with GC16 (GL16 with 0x2000) after the scroll.
- */
-#define DISPLAY_MODE_REGIONAL_CLEAN 0x1000
-#define DISPLAY_MODE_REGIONAL_CLEAN_GL16 0x2000
 
 static void writeDisplayModeWithoutTransition(const char* value, int extra_bits) {
     char flagged[8];
@@ -299,24 +298,27 @@ static void writeDisplayModeWithoutTransition(const char* value, int extra_bits)
     writeToEpdDisplayMode(flagged);
 }
 
-/* Returns 1 when the app's mode was written back and the composer now owes a bridge frame. */
-static int restoreAppDisplayModeLocked(void) {
+/*
+ * The way back follows the variant Speed was entered with: the hook read that variant's bits, and a
+ * variant changed during the scroll does not match what it recorded.
+ */
+static after_scroll restoreAppDisplayModeLocked(void) {
     if (!scroll_speed_active)
-        return 0;
+        return AFTER_SCROLL_NOTHING;
     scroll_speed_active = 0;
     if (strcmp(app_display_mode, SPEED_DISPLAY_MODE) == 0)
-        return 0;
-    if (regional_clean_bits) {
+        return AFTER_SCROLL_NOTHING;
+    after_scroll next = after_scroll_for(scroll_clean_variant_in_speed);
+    if (next == AFTER_SCROLL_BRIDGE_AND_REPAINT)
+        /* With the bridge the composer redraws only the pixels Speed left behind: the scroll area. */
+        writeToEpdDisplayMode(app_display_mode);
+    else
         /*
-         * No bridge: the repaint redraws the blocks Speed touched in the app's mode, and once
-         * frames stop coming the hook cleans only those blocks with GC16/GL16.
+         * No bridge: the repaint redraws the blocks Speed touched in the app's mode and the hook
+         * cleans them once frames stop coming, or the hook cleans the pixels Speed drew at once.
          */
         writeDisplayModeWithoutTransition(app_display_mode, 0);
-        return 1;
-    }
-    /* With the bridge the composer redraws only the pixels Speed left behind: the scroll area. */
-    writeToEpdDisplayMode(app_display_mode);
-    return 1;
+    return next;
 }
 
 /*
@@ -336,11 +338,36 @@ static void requestRepaint(void) {
     }
 }
 
+static unsigned nextCleanRequest(void) {
+    static unsigned request;
+    if (!request)
+        request = (unsigned)time(NULL);
+    return ++request;
+}
+
+static void setCleanRequest(const char *value) {
+    if (__system_property_set(CLEAN_RECT_PROPERTY, value) != 0)
+        LOGE("Failed to set %s", CLEAN_RECT_PROPERTY);
+}
+
+/*
+ * The composer hook has recorded the pixels Speed drew; it runs the vendor's full clear for the
+ * app's mode with every other pixel masked, or softly drives just those pixels with GL16 inside that
+ * clear's frames, so no repaint and no bridge are needed.
+ */
+static void cleanScrolledArea(int softly) {
+    char value[PROP_VALUE_MAX];
+    if (clean_speed_area_property_value(nextCleanRequest(), softly, value, sizeof value))
+        setCleanRequest(value);
+}
+
 static void restoreAppDisplayMode(void) {
     pthread_mutex_lock(&display_mode_lock);
-    int restored = restoreAppDisplayModeLocked();
+    after_scroll next = restoreAppDisplayModeLocked();
     pthread_mutex_unlock(&display_mode_lock);
-    if (restored)
+    if (next == AFTER_SCROLL_CLEAN || next == AFTER_SCROLL_CLEAN_SOFTLY)
+        cleanScrolledArea(next == AFTER_SCROLL_CLEAN_SOFTLY);
+    else if (next != AFTER_SCROLL_NOTHING)
         requestRepaint();
 }
 
@@ -349,8 +376,10 @@ static void onScrollStarted(void) {
     /* Until A9 Service has sent the app's mode there is nothing to return to after the scroll. */
     if (scroll_speed_enabled && !scroll_speed_active && app_display_mode[0]) {
         scroll_speed_active = 1;
+        scroll_clean_variant_in_speed = scroll_clean_variant;
         if (strcmp(app_display_mode, SPEED_DISPLAY_MODE) != 0)
-            writeDisplayModeWithoutTransition(SPEED_DISPLAY_MODE, regional_clean_bits);
+            writeDisplayModeWithoutTransition(SPEED_DISPLAY_MODE,
+                                              scroll_clean_display_bits(scroll_clean_variant_in_speed));
     }
     pthread_mutex_unlock(&display_mode_lock);
 }
@@ -367,22 +396,39 @@ void setScrollSpeedEnabled(int enabled) {
         restoreAppDisplayMode();
 }
 
-static void setRegionalClean(int variant) {
-    static const int bits[] = {
-        0,
-        DISPLAY_MODE_REGIONAL_CLEAN,
-        DISPLAY_MODE_REGIONAL_CLEAN | DISPLAY_MODE_REGIONAL_CLEAN_GL16,
-    };
+static void setScrollCleanVariant(int variant) {
     pthread_mutex_lock(&display_mode_lock);
-    regional_clean_bits = bits[variant];
+    scroll_clean_variant = variant;
     pthread_mutex_unlock(&display_mode_lock);
+}
+
+/*
+ * epd_force_clear reaches the same ClearGhosting latch as a masked clean, so a full refresh that
+ * lands while a clean waits would run masked. The hook drops the waiting clean first; the wait
+ * below gives its watcher time to wake on the property.
+ */
+static void forceClear(void) {
+    char value[PROP_VALUE_MAX];
+    if (clean_cancel_property_value(nextCleanRequest(), value, sizeof value)) {
+        setCleanRequest(value);
+        usleep(20000);
+    }
+    epdForceClear();
+}
+
+static void cleanRect(const char *args) {
+    char value[PROP_VALUE_MAX];
+    if (clean_rect_property_value(args, nextCleanRequest(), value, sizeof value))
+        setCleanRequest(value);
+    else
+        LOGE("Invalid clean rect: %s", args);
 }
 
 void processCommand(const char* command) {
     if (strcmp(command, "cm") == 0) {
         epdCommitBitmap();
     } else if (strcmp(command, "r") == 0) {
-        epdForceClear();
+        forceClear();
     } else if (strcmp(command, "tchr") == 0) {
         resetTouchController();
     } else if (strcmp(command, "c") == 0) {
@@ -397,9 +443,11 @@ void processCommand(const char* command) {
         setScrollSpeedEnabled(1);
     } else if (strcmp(command, "tsc0") == 0) {
         setScrollSpeedEnabled(0);
-    } else if (strcmp(command, "trc0") == 0 || strcmp(command, "trc1") == 0 ||
-               strcmp(command, "trc2") == 0) {
-        setRegionalClean(command[3] - '0');
+    } else if (strncmp(command, "trc", 3) == 0 && command[3] >= '0' &&
+               command[3] < '0' + SCROLL_CLEAN_VARIANTS && command[4] == '\0') {
+        setScrollCleanVariant(command[3] - '0');
+    } else if (strncmp(command, "rcl ", 4) == 0) {
+        cleanRect(command + 4);
     } else if (strncmp(command, "tsd", 3) == 0) {
         if (valid_number(command + 3))
             touch_monitor_set_settle_ms(atoi(command + 3));

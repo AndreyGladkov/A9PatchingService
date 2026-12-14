@@ -7,6 +7,12 @@ object Commands {
     fun SCROLL_SPEED(enabled: Boolean) = if (enabled) "tsc1" else "tsc0"
     fun SCROLL_SPEED_SETTLE(ms: Int) = "tsd${ms}"
     fun SCROLL_SPEED_MAX_AFTER_LIFT(ms: Int) = "tsm${ms}"
+    fun SCROLL_CLEAN(enabled: Boolean, softly: Boolean) = when {
+        !enabled -> "trc0"
+        softly -> "trc4"
+        else -> "trc3"
+    }
+    fun CLEAN_RECT(x: Int, y: Int, width: Int, height: Int) = "rcl $x $y $width $height"
 
     const val FORCE_CLEAR = "r"
     const val RESET_TOUCH = "tchr"

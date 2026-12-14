@@ -84,4 +84,24 @@ class ScrollSpeedManagerTest {
 
         assertEquals(listOf(Commands.SCROLL_SPEED(true)), runner.sent)
     }
+
+    @Test
+    fun `settings carry the timings and how to clean the scrolled area`() {
+        manager.applySettings()
+        assertEquals(
+            listOf(Commands.SCROLL_SPEED_SETTLE(150), Commands.SCROLL_SPEED_MAX_AFTER_LIFT(800), Commands.SCROLL_CLEAN(false, softly = false)),
+            runner.sent,
+        )
+        runner.sent.clear()
+
+        prefs.edit().putBoolean(SCROLL_CLEAN_AREA, true).apply()
+        manager.applySettings()
+
+        assertEquals(Commands.SCROLL_CLEAN(true, softly = false), runner.sent.last())
+
+        prefs.edit().putBoolean(SCROLL_CLEAN_SOFTLY, true).apply()
+        manager.applySettings()
+
+        assertEquals(Commands.SCROLL_CLEAN(true, softly = true), runner.sent.last())
+    }
 }

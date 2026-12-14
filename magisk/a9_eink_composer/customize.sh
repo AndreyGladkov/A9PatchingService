@@ -1,5 +1,8 @@
 COMPOSER=/vendor/bin/hw/vendor.qti.hardware.display.composer-service
 TARGET=$MODPATH/system$COMPOSER
+LIBRARY=$MODPATH/system/vendor/lib64/libReadingModeEngine.so
+
+[ -f "$LIBRARY" ] || abort "! This zip has no libReadingModeEngine.so: build it with magisk/composer_hook/package_module.sh"
 
 . "$MODPATH/patch_composer.sh"
 
@@ -14,4 +17,5 @@ esac
 rm "$MODPATH/patch_composer.sh"
 
 set_perm "$TARGET" 0 2000 0755 u:object_r:hal_graphics_composer_default_exec:s0
+set_perm "$LIBRARY" 0 0 0644 u:object_r:vendor_file:s0
 ui_print "- Done. Reboot, then turn on Scroll in the A9 Service menu"

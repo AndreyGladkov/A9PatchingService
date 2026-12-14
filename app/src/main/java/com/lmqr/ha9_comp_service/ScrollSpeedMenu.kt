@@ -9,6 +9,8 @@ import com.lmqr.ha9_comp_service.databinding.FloatingMenuLayoutBinding
 const val SCROLL_SPEED_BOOST = "scroll_speed_boost"
 const val SCROLL_SPEED_SETTLE = "scroll_speed_settle"
 const val SCROLL_SPEED_MAX_AFTER_LIFT = "scroll_speed_max_after_lift"
+const val SCROLL_CLEAN_AREA = "scroll_clean_area"
+const val SCROLL_CLEAN_SOFTLY = "scroll_clean_softly"
 
 class ScrollSpeedManager(
     private val sharedPreferences: SharedPreferences,
@@ -42,11 +44,12 @@ class ScrollSpeedManager(
         }
     }
 
-    fun applyTimings() = sharedPreferences.run {
+    fun applySettings() = sharedPreferences.run {
         commandRunner.runCommands(
             arrayOf(
                 Commands.SCROLL_SPEED_SETTLE(getString(SCROLL_SPEED_SETTLE, null)?.toIntOrNull() ?: 150),
                 Commands.SCROLL_SPEED_MAX_AFTER_LIFT(getString(SCROLL_SPEED_MAX_AFTER_LIFT, null)?.toIntOrNull() ?: 800),
+                Commands.SCROLL_CLEAN(getBoolean(SCROLL_CLEAN_AREA, false), getBoolean(SCROLL_CLEAN_SOFTLY, false)),
             )
         )
     }
