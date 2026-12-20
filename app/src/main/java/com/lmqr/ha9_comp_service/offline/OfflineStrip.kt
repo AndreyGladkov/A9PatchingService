@@ -10,8 +10,13 @@ import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
+import android.view.Display
 import android.view.Gravity
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 
@@ -33,6 +38,23 @@ fun stripLook(kind: OfflineStrip.Kind, expanded: Boolean): StripLook = when {
     else -> StripLook.DASHED_LINE
 }
 
+data class StripPlace(val x: Int, val y: Int, val width: Int, val height: Int)
+
+/**
+ * The strip next to the E-Ink button, in the coordinates of the screen as the display is turned by [rotation].
+ * [panelWidth] and [panelHeight] are the panel's own, upright.
+ */
+fun stripPlace(rotation: Int, panelWidth: Int, panelHeight: Int, thickness: Int): StripPlace {
+    val top = (panelHeight * BUTTON_TOP_FRACTION).toInt()
+    val length = (panelHeight * BUTTON_HEIGHT_FRACTION).toInt()
+    return when (rotation) {
+        Surface.ROTATION_90 -> StripPlace(top, panelWidth - thickness, length, thickness)
+        Surface.ROTATION_180 -> StripPlace(panelWidth - thickness, panelHeight - top - length, thickness, length)
+        Surface.ROTATION_270 -> StripPlace(panelHeight - top - length, 0, length, thickness)
+        else -> StripPlace(0, top, thickness, length)
+    }
+}
+
 /**
  * Strip at the left edge next to the E-Ink button while the mode is on: black with OFFLINE in white
  * when the network is off, white with a black border and PARTIAL when only drifting apps are cut off.
@@ -43,7 +65,17 @@ class OfflineStrip(private val context: Context) {
     enum class Kind(val label: String) { FULL("OFFLINE"), PARTIAL("PARTIAL") }
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val displayManager = context.getSystemService(DisplayManager::class.java)
     private var view: StripView? = null
+    private val turns = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) place()
+        }
+
+        override fun onDisplayAdded(displayId: Int) = Unit
+
+        override fun onDisplayRemoved(displayId: Int) = Unit
+    }
     private val reveal = StripReveal(context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
     private val timeout = Runnable {
         reveal.onTimeout()
@@ -71,6 +103,7 @@ class OfflineStrip(private val context: Context) {
     fun remove() {
         view?.let {
             it.removeCallbacks(timeout)
+            displayManager.unregisterDisplayListener(turns)
             windowManager.removeView(it)
         }
         view = null
@@ -79,7 +112,6 @@ class OfflineStrip(private val context: Context) {
     @SuppressLint("RtlHardcoded")
     private fun add(kind: Kind) {
         val strip = StripView(context, kind)
-        val panel = Point().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) }
         val params = WindowManager.LayoutParams().apply {
             type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
             format = PixelFormat.TRANSLUCENT
@@ -88,13 +120,37 @@ class OfflineStrip(private val context: Context) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
             gravity = Gravity.TOP or Gravity.LEFT
-            x = 0
-            y = (panel.y * BUTTON_TOP_FRACTION).toInt()
-            width = strip.widthPx
-            height = (panel.y * BUTTON_HEIGHT_FRACTION).toInt()
+            placeAt(strip)
         }
         windowManager.addView(strip, params)
+        displayManager.registerDisplayListener(turns, Handler(Looper.getMainLooper()))
         view = strip
+    }
+
+    private fun place() {
+        val strip = view ?: return
+        val params = strip.layoutParams as WindowManager.LayoutParams
+        val before = listOf(params.x, params.y, params.width, params.height)
+        params.placeAt(strip)
+        if (listOf(params.x, params.y, params.width, params.height) != before) windowManager.updateViewLayout(strip, params)
+    }
+
+    // The overlay is laid out in the coordinates of the turned screen, while the button stays on the panel's left side.
+    private fun WindowManager.LayoutParams.placeAt(strip: StripView) {
+        @Suppress("DEPRECATION") val display = windowManager.defaultDisplay
+        val screen = Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }
+        val rotation = display.rotation
+        val upright = rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_180
+        val place = stripPlace(
+            rotation,
+            panelWidth = if (upright) screen.x else screen.y,
+            panelHeight = if (upright) screen.y else screen.x,
+            thickness = strip.thicknessPx,
+        )
+        x = place.x
+        y = place.y
+        width = place.width
+        height = place.height
     }
 
     private fun follow(restartTimeout: Boolean = false) {
@@ -107,7 +163,7 @@ class OfflineStrip(private val context: Context) {
         }
         if (strip.isExpanded == reveal.isExpanded) return
         strip.isExpanded = reveal.isExpanded
-        windowManager.updateViewLayout(strip, (strip.layoutParams as WindowManager.LayoutParams).apply { width = strip.widthPx })
+        place()
     }
 
     private class StripView(context: Context, val kind: Kind) : View(context) {
@@ -127,8 +183,8 @@ class OfflineStrip(private val context: Context) {
         }
         private val dash = Paint().apply { color = Color.BLACK }
         private val capHeight = Rect().also { text.getTextBounds(kind.label, 0, kind.label.length, it) }.height()
-        private val labelledWidthPx = capHeight + 2 * px(TypedValue.COMPLEX_UNIT_DIP, PADDING_DP).toInt()
-        private val lineWidthPx = px(TypedValue.COMPLEX_UNIT_DIP, LINE_DP).toInt().coerceAtLeast(1)
+        private val labelledThicknessPx = capHeight + 2 * px(TypedValue.COMPLEX_UNIT_DIP, PADDING_DP).toInt()
+        private val lineThicknessPx = px(TypedValue.COMPLEX_UNIT_DIP, LINE_DP).toInt().coerceAtLeast(1)
         private val dashPx = px(TypedValue.COMPLEX_UNIT_DIP, DASH_DP).toInt().coerceAtLeast(1)
 
         var isExpanded = true
@@ -137,7 +193,9 @@ class OfflineStrip(private val context: Context) {
                 invalidate()
             }
 
-        val widthPx get() = if (isExpanded) labelledWidthPx else lineWidthPx
+        val thicknessPx get() = if (isExpanded) labelledThicknessPx else lineThicknessPx
+
+        private val isUpright get() = height >= width
 
         override fun onDraw(canvas: Canvas) {
             when (stripLook(kind, isExpanded)) {
@@ -153,14 +211,21 @@ class OfflineStrip(private val context: Context) {
                 val inset = border.strokeWidth / 2
                 canvas.drawRect(inset, inset, width - inset, height - inset, border)
             }
-            canvas.rotate(-90f)
-            canvas.drawText(kind.label, -height / 2f, (width + capHeight) / 2f, text)
+            if (isUpright) {
+                canvas.rotate(-90f)
+                canvas.drawText(kind.label, -height / 2f, (width + capHeight) / 2f, text)
+            } else {
+                canvas.drawText(kind.label, width / 2f, (height + capHeight) / 2f, text)
+            }
         }
 
         private fun drawDashes(canvas: Canvas) {
             canvas.drawColor(Color.WHITE)
-            for (top in 0 until height step 2 * dashPx) {
-                canvas.drawRect(0f, top.toFloat(), width.toFloat(), minOf(top + dashPx, height).toFloat(), dash)
+            val length = if (isUpright) height else width
+            for (start in 0 until length step 2 * dashPx) {
+                val end = minOf(start + dashPx, length).toFloat()
+                if (isUpright) canvas.drawRect(0f, start.toFloat(), width.toFloat(), end, dash)
+                else canvas.drawRect(start.toFloat(), 0f, end, height.toFloat(), dash)
             }
         }
 
