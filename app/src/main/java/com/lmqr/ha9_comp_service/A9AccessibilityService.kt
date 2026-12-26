@@ -68,6 +68,7 @@ class A9AccessibilityService : AccessibilityService(),
     private lateinit var appColorsManager: AppColorsManager
     private lateinit var inkLineOffline: InkLineOffline
     private lateinit var offlineStrip: OfflineStrip
+    private lateinit var shutdownClear: ShutdownClear
     private var isScreenOn = true
 
     private val receiver: BroadcastReceiver = object : BroadcastReceiver() {
@@ -94,6 +95,7 @@ class A9AccessibilityService : AccessibilityService(),
                         refreshModeManager.applyMode()
                 }
                 Intent.ACTION_USER_PRESENT -> offlineStrip.onUnlocked()
+                Intent.ACTION_SHUTDOWN -> goAsync().let { result -> shutdownClear.onShutdown(result::finish) }
             }
         }
     }
@@ -170,11 +172,13 @@ class A9AccessibilityService : AccessibilityService(),
         appColorsManager = AppColorsManager(sharedPreferences, commandRunner)
         inkLineOffline = InkLineOffline(this)
         offlineStrip = OfflineStrip(this)
+        shutdownClear = ShutdownClear(commandRunner) { delayMs, action -> handler.postDelayed(action, delayMs) }
 
         val filterScreen = IntentFilter()
         filterScreen.addAction(Intent.ACTION_SCREEN_ON)
         filterScreen.addAction(Intent.ACTION_SCREEN_OFF)
         filterScreen.addAction(Intent.ACTION_USER_PRESENT)
+        filterScreen.addAction(Intent.ACTION_SHUTDOWN)
         registerReceiver(receiver, filterScreen)
 
         val filterEink = IntentFilter()
