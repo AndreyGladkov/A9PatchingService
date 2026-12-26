@@ -2,7 +2,7 @@
 
 InkLine OS — образ `system` для Hisense A9 (HLTE556N) с приложениями, сделанными под его e-ink экран. Собран из исходников на основе LineageOS 23.2 GSI (Android 16). Прежние релизы назывались E-ink LineageOS 23.2.
 
-Скачать: [релиз eink-gsi-20261220](https://github.com/AndreyGladkov/InkLineOS/releases/tag/eink-gsi-20261220) — образ `a9-eink-lineage-23.2-20261220.img.xz` с Ink-приложениями или `a9-eink-lineage-23.2-20261220-no-ink.img.xz` со стоковыми приложениями LineageOS, модуль `a9_eink_composer-v6.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
+Скачать: [релиз eink-gsi-20261226](https://github.com/AndreyGladkov/InkLineOS/releases/tag/eink-gsi-20261226) — образ `a9-eink-lineage-23.2-20261226.img.xz` с Ink-приложениями или `a9-eink-lineage-23.2-20261226-no-ink.img.xz` со стоковыми приложениями LineageOS, модуль `a9_eink_composer-v6.zip`, `SHA256SUMS`. Исходник модуля — [`magisk/a9_eink_composer`](../magisk/a9_eink_composer).
 
 ## Отказ от ответственности
 
@@ -36,12 +36,12 @@ InkLine OS — образ `system` для Hisense A9 (HLTE556N) с прилож�
 1. Проверьте архив и распакуйте его:
    ```sh
    shasum -a 256 -c SHA256SUMS
-   xz -dk a9-eink-lineage-23.2-20261220.img.xz
+   xz -dk a9-eink-lineage-23.2-20261226.img.xz
    ```
 2. Перезагрузите телефон в fastbootd и прошейте `system`:
    ```sh
    adb reboot fastboot
-   fastboot flash system a9-eink-lineage-23.2-20261220.img
+   fastboot flash system a9-eink-lineage-23.2-20261226.img
    fastboot -w
    fastboot reboot
    ```
